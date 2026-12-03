@@ -92,6 +92,9 @@ const GROUPS = [
 let D = null, rows = [], checkedAt = 0, hostIds = new Map(), hostIdsAt = 0, polling = false, claudeCmd = "claude", home = "", timer = 0;
 let pinned = true;
 try { pinned = localStorage.getItem("av-pin") !== "0"; } catch {}
+// Follow the Claude app: shown while Claude (or this window) is in front, put away otherwise.
+let follow = true;
+try { follow = localStorage.getItem("av-follow") !== "0"; } catch {}
 
 const baseName = (p) => String(p).split(/[\\/]+/).filter(Boolean).pop() || String(p);
 const age = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); if (s < 60) return s + "s"; const m = Math.floor(s / 60); if (m < 60) return m + "m"; const h = Math.floor(m / 60); return h < 48 ? h + "h" + (m % 60 ? " " + (m % 60) + "m" : "") : Math.floor(h / 24) + "d"; };
@@ -190,15 +193,59 @@ async function openSession(id) {
 
 // The page cannot always tell it was minimized (it may still read "visible"),
 // so it keeps its own record of whether it put the window away.
-let shown = true;
+let shown = true;        // whether the window is up right now
+let userShown = true;    // what the person last asked for (hotkey, –, tray)
+let claudeActive = true; // Claude (or this window) is the foreground app
+let override = false;    // shown by the person while another app is in front
 async function showWin() { shown = true; await D.window.show().catch(() => {}); }
 async function hideWin() { shown = false; await D.window.hide().catch(() => {}); }
-window.addEventListener("focus", () => { shown = true; });
+window.addEventListener("focus", () => { shown = true; userShown = true; });
+async function applyVisibility() {
+  const want = userShown && (!follow || claudeActive || override);
+  if (want && !shown) await showWin();
+  else if (!want && shown) await hideWin();
+}
+async function personShow() { userShown = true; override = follow && !claudeActive; await showWin(); }
+async function personHide() { userShown = false; override = false; await hideWin(); }
 async function toggleWindow() {
-  if (!shown) return showWin();
-  // On screen and on top, or focused: put it away. Buried under other windows: bring it up.
-  if (pinned || document.hasFocus()) return hideWin();
-  return showWin();
+  // On screen and on top, or focused: put it away. Away or buried: bring it up.
+  if (shown && (pinned || document.hasFocus())) return personHide();
+  return personShow();
+}
+
+// A PowerShell loop that prints the foreground window's process name whenever it changes.
+const FG_PS = encodePs([
+  `Add-Type -Name W -Namespace U -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);'`,
+  "$last = ''",
+  "while ($true) { $h = [U.W]::GetForegroundWindow(); $p = 0; [void][U.W]::GetWindowThreadProcessId($h, [ref]$p); $n = ''; try { $n = (Get-Process -Id $p -ErrorAction Stop).ProcessName } catch {}; if ($n -and $n -ne $last) { $last = $n; [Console]::Out.WriteLine($n); [Console]::Out.Flush() }; Start-Sleep -Milliseconds 300 }",
+].join("; "));
+let fgProc = null;
+function watchForeground() {
+  let buf = "";
+  try { fgProc = D.childProcess.spawn("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand", FG_PS]); }
+  catch { return; }
+  fgProc.stdout.on("data", (chunk) => {
+    buf += chunk;
+    const lines = buf.split(/\r?\n/);
+    buf = lines.pop() || "";
+    for (const name of lines.map((l) => l.trim()).filter((l) => l && !/[<>#]/.test(l))) {
+      claudeActive = /^claude(-desktop)?$/i.test(name);
+      if (claudeActive) override = false;
+      else if (override && document.hasFocus()) continue;
+      else override = false;
+      applyVisibility();
+    }
+  });
+  const again = () => { fgProc = null; setTimeout(watchForeground, 5000); };
+  fgProc.on("exit", again);
+  fgProc.on("error", () => {});
+}
+
+async function setFollow(on) {
+  follow = on;
+  try { localStorage.setItem("av-follow", on ? "1" : "0"); } catch {}
+  trayKey = ""; updateTray();
+  await applyVisibility();
 }
 
 function keyStatus(text, ok) { const k = $("key"); k.textContent = text; k.className = ok ? "ok" : "bad"; }
@@ -231,16 +278,17 @@ function drawIcon(size, tray) {
 let trayKey = "";
 async function updateTray() {
   const n = { r: $("nRun").textContent, w: $("nWait").textContent, d: $("nDone").textContent };
-  const k = n.r + "/" + n.w + "/" + n.d + "/" + pinned + "/" + KEY + "/" + keyOn;
+  const k = n.r + "/" + n.w + "/" + n.d + "/" + pinned + "/" + follow + "/" + KEY + "/" + keyOn;
   if (k === trayKey) return; trayKey = k;
   await D.tray.set({
     icon: drawIcon(64, true), iconIsTemplate: false, title: "Agent View",
     toolTip: "執行中 " + n.r + " · 等你回覆 " + n.w + " · 已完成 " + n.d,
     menu: [
-      { label: "顯示 Agent View" + (keyOn ? "（" + keyOn + "）" : ""), click: () => showWin() },
-      { label: "隱藏", click: () => hideWin() },
+      { label: "顯示 Agent View" + (keyOn ? "（" + keyOn + "）" : ""), click: () => personShow() },
+      { label: "隱藏", click: () => personHide() },
       { type: "separator" },
       { label: "永遠置頂", type: "checkbox", checked: pinned, click: () => setPinned(!pinned) },
+      { label: "只在使用 Claude 時顯示", type: "checkbox", checked: follow, click: () => setFollow(!follow) },
       { label: "快速鍵", submenu: KEYS.map((k) => ({ label: k, type: "radio", checked: k === KEY, click: () => registerKey(k) })) },
       { label: "重新整理", click: () => poll() },
     ],
@@ -283,13 +331,14 @@ async function start() {
   $("keysel").onchange = (e) => registerKey(e.target.value);
   $("keybox").hidden = false;
   await registerKey(KEY);
+  watchForeground();
   await poll();
   clearInterval(timer); timer = setInterval(poll, POLL_MS);
 }
 
 $("refresh").onclick = () => poll();
 $("pin").onclick = () => setPinned(!pinned);
-$("hide").onclick = () => D && hideWin();
+$("hide").onclick = () => D && personHide();
 $("list").addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b && D) openSession(b.dataset.open); });
 
 // Sample board for anywhere outside the installed app.

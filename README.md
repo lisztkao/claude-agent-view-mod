@@ -65,7 +65,8 @@ Only sessions whose Claude Code process starts after the change pick it up. Rest
 
 - Frameless window, always on top (toggle with ⊤), placed top right on first open.
 - Global hotkey to show / hide, picked in the footer or the tray menu: `Alt+Shift+A` by default, also `Alt+Shift+S`, `Alt+Shift+F12`, `Ctrl+Shift+Space`, `Ctrl+Shift+F12`. The `Ctrl+Shift` ones make the Claude desktop app badge its sessions with numbers while held, so `Alt+Shift` comes first.
-- System tray icon with show, hide, always-on-top, hotkey and refresh.
+- Follows the Claude app (on by default, tray item 只在使用 Claude 時顯示): shown while Claude or the board itself is in front, put away when you switch to another program or minimize Claude, and back as it was when you return. A small PowerShell loop reports the foreground window's process every 0.3 s.
+- System tray icon with show, hide, always-on-top, follow-Claude, hotkey and refresh.
 - A Windows notification when a session starts waiting for you; click a session to switch to it.
 
 It is a Claude artifact that uses the `desktop` capability, so it runs only once installed from the Claude desktop app:
