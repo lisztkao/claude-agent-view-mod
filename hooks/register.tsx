@@ -242,12 +242,39 @@ async function poll($: EngineInterface) {
   }
 }
 
+/**
+ * The floating Agent View app, once installed from the Claude desktop app,
+ * has a Start-menu shortcut; opening it starts the app or brings it up.
+ */
+const OPEN_APP_SCRIPT = String.raw`$p = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Claude Apps\Agent View.lnk'; if (Test-Path -LiteralPath $p) { Start-Process -FilePath $p; 'ok' } else { 'missing' }`
+
+async function openFloatingApp($: EngineInterface): Promise<string> {
+  try {
+    const { platform } = await $.session.info()
+    if (platform !== 'windows') return '浮動 app 目前只支援 Windows。'
+    const ran = await $.process.run(
+      ['powershell', '-NoProfile', '-NonInteractive', '-Command', OPEN_APP_SCRIPT],
+      { timeoutMs: 15000 },
+    )
+    if (ran.stdout.includes('missing')) return '找不到 Agent View app，請先從 Claude desktop app 安裝。'
+    if (ran.exitCode !== 0) return `無法開啟 Agent View app：${ran.stderr.trim().slice(0, 120)}`
+
+    return '已開啟 Agent View 浮動視窗。'
+  } catch (err) {
+    return `無法開啟 Agent View app：${String(err).slice(0, 120)}`
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({
       name: 'agent-view',
       description: 'Open Agent View: every session, running / waiting / done',
+    })
+    await $.command.register({
+      name: 'agent-view-app',
+      description: 'Open the floating Agent View app (if you forgot its hotkey)',
     })
     void $.ui.open({ id: PANE, title: TITLE })
     void poll($)
@@ -261,6 +288,26 @@ export const register: Register = on => {
     void poll($)
 
     return { text: 'Agent View 已開啟。' }
+  })
+
+  on('command.run', { command: 'agent-view-app' }, async $ => ({ text: await openFloatingApp($) }))
+
+  // A row in the desktop app's right-click menu, for when the hotkey is forgotten.
+  on('ui.render', { component: 'ContextMenu' }, async ($, e, next) => {
+    if (e.surface !== 'desktop') return next(e)
+    const { Button } = $.ui.resolve(e)
+
+    return (
+      <Button
+        key="open-agent-view"
+        onPress={async () => {
+          const said = await openFloatingApp($)
+          if (!said.startsWith('已開啟')) void $.ui.toast(said)
+        }}
+      >
+        開啟 Agent View 浮動視窗
+      </Button>
+    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

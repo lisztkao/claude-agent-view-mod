@@ -133,3 +133,29 @@ test('pressing a session opens it in the desktop app', async ($, on) => {
     await ui.unmount()
   }
 })
+
+test('the right-click menu and /agent-view-app open the floating app', async ($, on) => {
+  const ran: string[][] = []
+  let stdout = 'ok'
+  on('session.info', () => ({ value: { transcriptPath: '', platform: 'windows' } }))
+  on('process.run', (_, e) => {
+    ran.push([...e.argv])
+
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  const ui = await $.ui.mount({ plugin: 'agent-view', surface: 'desktop', component: 'ContextMenu', props: {} })
+  await ui.press({ key: 'open-agent-view' })
+  expect(ran.at(-1)?.[0]).toBe('powershell')
+  expect(ran.at(-1)?.[4]).toContain('Agent View.lnk')
+  await ui.unmount()
+
+  stdout = 'missing'
+  const said = await $.command.run({
+    command: 'agent-view-app',
+    args: '',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 80 },
+  })
+  expect(JSON.stringify(said)).toContain('找不到 Agent View app')
+})

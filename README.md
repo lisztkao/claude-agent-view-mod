@@ -13,6 +13,7 @@ A pane that lists every Claude Code session on this machine, grouped by what it 
 - In the Claude desktop app (Windows), click a session's name (marked `↗`) to switch to it.
 - Minimized to a widget, it shows just the three counts.
 - `/agent-view` reopens the pane.
+- `/agent-view-app` (or right-click → 開啟 Agent View 浮動視窗) opens the floating app in `app/`.
 
 ## Install
 
@@ -74,6 +75,8 @@ It is a Claude artifact that uses the `desktop` capability, so it runs only once
 3. Open Agent View from the Start menu, press **啟用 Agent View** and allow the permissions it asks for (run local commands, floating window, shortcuts, tray icon, notifications).
 
 Keep it running by hiding it (hotkey or –) rather than closing the window: the hotkey and tray icon go away when the window closes.
+
+Forgot the hotkey? With the mod installed too, open the app from any session: right-click in the conversation and pick **開啟 Agent View 浮動視窗**, or type `/agent-view-app`. Both open the Start-menu shortcut the install made (`Claude Apps\Agent View.lnk`), starting the app if it is closed. The tray menu's first item and the app's footer also show the current hotkey.
 
 ## Develop
 
