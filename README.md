@@ -1,0 +1,54 @@
+# Agent View — a Claude Code mod
+
+A pane that lists every Claude Code session on this machine, grouped by what it needs from you:
+
+| Group | When |
+|---|---|
+| ● 執行中 (running) | `busy`, or `idle` while a shell it started is still running in the background (shown as 「背景處理中」) |
+| ◆ 等你回覆 (waiting for you) | `waiting` — a permission prompt, a question, a dialog |
+| ✓ 已完成 (done) | `idle`, or a background session that finished |
+
+- Refreshes every 5 seconds from `claude agents --json --all`.
+- A toast pops up when another session starts waiting on you.
+- In the Claude desktop app (Windows), click a session's name (marked `↗`) to switch to it.
+- Minimized to a widget, it shows just the three counts.
+- `/agent-view` reopens the pane.
+
+## Install
+
+At the prompt of a terminal session:
+
+```
+/plugin install agent-view --marketplace lisztkao/claude-agent-view-mod
+```
+
+Answer `y` to add the marketplace, then pick a scope (user scope loads it in every session).
+
+From a shell:
+
+```
+claude plugin install agent-view --marketplace lisztkao/claude-agent-view-mod
+```
+
+In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `lisztkao/claude-agent-view-mod`, then **Add plugin**.
+
+## How it works
+
+- **Session list:** `claude agents --json --all`, which lists interactive and background sessions with `busy` / `waiting` / `idle`.
+- **Background work:** an `idle` session whose process still has a shell child (`bash`, `powershell`, `cmd`, …) counts as running. On Windows this reads `Win32_Process`; elsewhere `ps`.
+- **Switching sessions (desktop app, Windows):** the app keeps a `local_*.json` per session under `%LOCALAPPDATA%\Claude-Data\…\claude-code-sessions\`, naming the CLI session id beside the app's own id. The mod maps one to the other and opens `claude://claude.ai/epitaxy/<id>` through the OS URL handler.
+
+Limits: sessions started outside the desktop app cannot be switched to from the pane; a long-lived shell (a log watcher) keeps a session in "running" until it ends.
+
+## Develop
+
+```
+claude plugin validate .
+claude plugin test .
+```
+
+Or load it from a folder in every session by setting `CLAUDE_CODE_PLUGIN_DIRS` in the `env` block of `~/.claude/settings.json`.
+
+## License
+
+MIT

@@ -1,0 +1,13 @@
+{
+  "name": "claude-agent-view-mod",
+  "description": "Agent View: a Claude Code pane listing every session as running, waiting for you, or done",
+  "owner": {
+    "name": "lisztkao"
+  },
+  "plugins": [
+    {
+      "name": "agent-view",
+      "source": "./"
+    }
+  ]
+}
