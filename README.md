@@ -40,14 +40,30 @@ In the desktop app, where `/plugin` does not run: click **+** next to the prompt
 
 Limits: sessions started outside the desktop app cannot be switched to from the pane; a long-lived shell (a log watcher) keeps a session in "running" until it ends.
 
+## Load from a local folder (no install)
+
+To run the mod straight from a clone (handy while editing it), add both variables to the `env` block of `~/.claude/settings.json`:
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_PLUGIN_DIRS": "C:\\path\\to\\claude-agent-view-mod",
+    "CLAUDE_CODE_PLUGIN_DIR_WATCH": "1"
+  }
+}
+```
+
+- `CLAUDE_CODE_PLUGIN_DIRS` loads the folder in every session, including the ones the desktop app starts. Separate several folders with `;` on Windows, `:` elsewhere.
+- `CLAUDE_CODE_PLUGIN_DIR_WATCH=1` makes desktop-app sessions reload the mod when its files change; without it only terminal sessions do.
+
+Only sessions whose Claude Code process starts after the change pick it up. Restarting the desktop app does not restart the processes of sessions already open, so open a new session to see the pane.
+
 ## Develop
 
 ```
 claude plugin validate .
 claude plugin test .
 ```
-
-Or load it from a folder in every session by setting `CLAUDE_CODE_PLUGIN_DIRS` in the `env` block of `~/.claude/settings.json`.
 
 ## License
 
