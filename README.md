@@ -58,6 +58,23 @@ To run the mod straight from a clone (handy while editing it), add both variable
 
 Only sessions whose Claude Code process starts after the change pick it up. Restarting the desktop app does not restart the processes of sessions already open, so open a new session to see the pane.
 
+## Floating app (`app/`)
+
+`app/index.html` is the same board as a stand-alone Windows app that floats over everything and does not depend on which session is open:
+
+- Frameless window, always on top (toggle with ⊤), placed top right on first open.
+- Global hotkey to show / hide, picked in the footer or the tray menu: `Alt+Shift+A` by default, also `Alt+Shift+S`, `Alt+Shift+F12`, `Ctrl+Shift+Space`, `Ctrl+Shift+F12`. The `Ctrl+Shift` ones make the Claude desktop app badge its sessions with numbers while held, so `Alt+Shift` comes first.
+- System tray icon with show, hide, always-on-top, hotkey and refresh.
+- A Windows notification when a session starts waiting for you; click a session to switch to it.
+
+It is a Claude artifact that uses the `desktop` capability, so it runs only once installed from the Claude desktop app:
+
+1. Ask Claude (desktop app, Code tab) to publish `app/index.html` as an artifact and declare `capabilities: {"desktop": {}}` on it.
+2. Open the artifact in the desktop app's own Artifacts pane (not a browser or a pop-out window) and press **Install as app**.
+3. Open Agent View from the Start menu, press **啟用 Agent View** and allow the permissions it asks for (run local commands, floating window, shortcuts, tray icon, notifications).
+
+Keep it running by hiding it (hotkey or –) rather than closing the window: the hotkey and tray icon go away when the window closes.
+
 ## Develop
 
 ```
